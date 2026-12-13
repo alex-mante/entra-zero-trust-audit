@@ -1,0 +1,7 @@
+EntraZeroTrustAudit-*/
+Reports/
+*.html
+.vscode/
+*.csv
+Thumbs.db
+.DS_Store
