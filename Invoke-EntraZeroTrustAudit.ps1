@@ -349,8 +349,17 @@ try {
     $roleById = @{}
     foreach ($rd in $roleDefs) { $roleById[$rd.id] = $rd.displayName }
 
-    # Active assignments (standing direct assignments + currently activated PIM assignments)
-    $active = Get-GraphCollection -Uri "$graphBase/roleManagement/directory/roleAssignmentScheduleInstances?`$expand=principal"
+    # Active assignments (standing direct assignments + currently activated PIM assignments).
+    # Wrapped separately so a licence or permission problem degrades this section instead of failing it.
+    $active = @()
+    $activeAvailable = $true
+    try {
+        $active = Get-GraphCollection -Uri "$graphBase/roleManagement/directory/roleAssignmentScheduleInstances?`$expand=principal"
+    }
+    catch {
+        $activeAvailable = $false
+        Add-Finding Info 'Privileged roles' "Could not read active role assignments (needs RoleAssignmentSchedule.Read.Directory, a role such as Global Reader, and possibly Entra ID P2): $($_.Exception.Message)"
+    }
 
     # Eligible assignments (PIM, requires Entra ID P2)
     $eligible = @()
@@ -415,22 +424,28 @@ try {
     $permanentPriv = @($privRows | Where-Object { $_.State -eq 'Active' -and $_.Permanence -eq 'Permanent' })
     $eligibleRows  = @($privRows | Where-Object { $_.State -eq 'Eligible' })
 
-    if ($gaActive.Count -ge 5) {
+    if ($activeAvailable -and $gaActive.Count -ge 5) {
         Add-Finding High 'Privileged roles' "$($gaActive.Count) active Global Administrators (Microsoft recommends fewer than 5)."
     }
-    elseif ($gaActive.Count -eq 1) {
+    elseif ($activeAvailable -and $gaActive.Count -eq 1) {
         Add-Finding Medium 'Privileged roles' 'Only one active Global Administrator - ensure a cloud-only break-glass account exists.'
     }
-    if ($gaPermanent.Count -gt 2) {
+    if ($activeAvailable -and $gaPermanent.Count -gt 2) {
         Add-Finding High 'Privileged roles' "$($gaPermanent.Count) permanent (standing) Global Administrator assignments - move admins to PIM-eligible where licensed."
     }
     if ($permanentPriv.Count -gt 0) {
         Add-Finding Medium 'Privileged roles' "$($permanentPriv.Count) permanent active privileged role assignment(s) in total."
     }
-    if ($pimAvailable -and $eligibleRows.Count -eq 0 -and $privRows.Count -gt 0) {
+    if ($activeAvailable -and $pimAvailable -and $eligibleRows.Count -eq 0 -and $privRows.Count -gt 0) {
         Add-Finding Medium 'PIM' 'No PIM-eligible privileged assignments found - privileged access appears to be standing.'
     }
-    $script:SectionStatus['Privileged roles'] = "OK ($($privRows.Count) privileged assignment rows)"
+    if ($activeAvailable -and $pimAvailable) {
+        $script:SectionStatus['Privileged roles'] = "OK ($($privRows.Count) privileged assignment rows)"
+    }
+    else {
+        $missingParts = @(if (-not $activeAvailable) { 'active assignments' }; if (-not $pimAvailable) { 'PIM eligibility' }) -join ' and '
+        $script:SectionStatus['Privileged roles'] = "Partial: $missingParts unavailable ($($privRows.Count) privileged assignment rows read)"
+    }
 }
 catch {
     $script:SectionStatus['Privileged roles'] = "Failed: $($_.Exception.Message)"
