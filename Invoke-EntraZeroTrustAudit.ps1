@@ -415,7 +415,7 @@ try {
     $permanentPriv = @($privRows | Where-Object { $_.State -eq 'Active' -and $_.Permanence -eq 'Permanent' })
     $eligibleRows  = @($privRows | Where-Object { $_.State -eq 'Eligible' })
 
-    if ($gaActive.Count -gt 5) {
+    if ($gaActive.Count -ge 5) {
         Add-Finding High 'Privileged roles' "$($gaActive.Count) active Global Administrators (Microsoft recommends fewer than 5)."
     }
     elseif ($gaActive.Count -eq 1) {
