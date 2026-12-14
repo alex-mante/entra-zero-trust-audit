@@ -226,9 +226,21 @@ $legacyClients = @(
 try {
     Write-Host "Auditing legacy authentication (last $SignInLookbackDays day(s))..." -ForegroundColor Cyan
     $since = (Get-Date).ToUniversalTime().AddDays(-$SignInLookbackDays).ToString('yyyy-MM-ddTHH:mm:ssZ')
-    $filter = [uri]::EscapeDataString("createdDateTime ge $since")
+    # Filter on the server so only legacy-client sign-ins are downloaded, not every sign-in in the window.
+    # If the tenant rejects the combined filter, fall back to a date-only filter and filter locally.
+    $clientFilter = '(' + (($legacyClients | ForEach-Object { "clientAppUsed eq '$_'" }) -join ' or ') + ')'
+    $serverFilter = [uri]::EscapeDataString("createdDateTime ge $since and $clientFilter")
+    $dateFilter   = [uri]::EscapeDataString("createdDateTime ge $since")
+    $serverSide   = $true
     # Beta sign-ins include both interactive and non-interactive sign-ins, where most legacy protocols appear.
-    $signIns = Get-GraphCollection -Uri "$betaBase/auditLogs/signIns?`$filter=$filter&`$top=999"
+    try {
+        $signIns = Get-GraphCollection -Uri "$betaBase/auditLogs/signIns?`$filter=$serverFilter&`$top=999"
+    }
+    catch {
+        Write-Warning "Server-side legacy client filter failed ($($_.Exception.Message)). Falling back to a date-only filter; this can be slow on large tenants."
+        $serverSide = $false
+        $signIns = Get-GraphCollection -Uri "$betaBase/auditLogs/signIns?`$filter=$dateFilter&`$top=999"
+    }
 
     $legacy = @($signIns | Where-Object { $legacyClients -contains $_.clientAppUsed })
     $legacyRows = foreach ($s in $legacy) {
@@ -257,7 +269,8 @@ try {
     else {
         Add-Finding Info 'Legacy auth' "No legacy authentication sign-ins found in the last $SignInLookbackDays day(s)."
     }
-    $script:SectionStatus['Legacy authentication'] = "OK ($(@($signIns).Count) sign-ins evaluated)"
+    $evaluated = if ($serverSide) { "$(@($signIns).Count) legacy-client sign-ins returned by server-side filter" } else { "$(@($signIns).Count) sign-ins evaluated locally (server-side filter unavailable)" }
+    $script:SectionStatus['Legacy authentication'] = "OK ($evaluated)"
 }
 catch {
     $script:SectionStatus['Legacy authentication'] = "Failed: $($_.Exception.Message)"

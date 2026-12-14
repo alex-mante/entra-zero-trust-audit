@@ -53,7 +53,8 @@ A timestamped folder (default next to the script) containing:
 - Legacy client detection relies on the `clientAppUsed` value reported by sign-in logs.
 - "Blocks legacy auth" detection looks for enabled policies with a **Block** grant targeting Exchange ActiveSync or other legacy clients; custom designs may need manual review.
 - The privileged role list is defined in `$privilegedRoleNames` and can be extended.
-- Large tenants: sign-in retrieval pages through all results for the lookback window and can take several minutes.
+- Sign-ins are filtered on the server by legacy client type (`clientAppUsed`) so only relevant records are downloaded. This server-side filter has not been tested against a live tenant; if the tenant rejects it, the script warns and falls back to downloading every sign-in in the window and filtering locally, which can take several minutes on large tenants.
+- The active role assignment read is separate from the PIM eligibility read. If either is unavailable (permissions or licensing), the Privileged roles section is marked *Partial* and the findings that depend on it are skipped.
 
 ## Suggested extensions
 
