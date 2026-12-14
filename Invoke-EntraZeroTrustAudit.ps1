@@ -30,13 +30,15 @@
     ./Invoke-EntraZeroTrustAudit.ps1 -SignInLookbackDays 30 -IncludeGuests -OutputPath C:\Reports
 
 .NOTES
-    Requires : Microsoft.Graph.Authentication module (PowerShell 7 recommended)
+    Requires : Microsoft.Graph.Authentication module (PowerShell 7; Windows PowerShell 5.1 is untested)
                Install-Module Microsoft.Graph.Authentication -Scope CurrentUser
     Scopes   : AuditLog.Read.All, Policy.Read.All, RoleManagement.Read.Directory,
                RoleAssignmentSchedule.Read.Directory, RoleEligibilitySchedule.Read.Directory,
                User.Read.All
     Licence  : Registration details and sign-in logs via Graph require Microsoft Entra ID P1/P2.
-    Roles    : Reports Reader, Security Reader or Global Reader is sufficient.
+    Roles    : Global Reader recommended. Reports Reader alone is NOT enough (it cannot read Conditional
+               Access policies or role assignments). Security Reader may also work (untested).
+    Consent  : The first run needs an admin (e.g. Global Administrator) to consent to the six delegated scopes.
     Author   : Alex Mante - portfolio sample
 #>
 

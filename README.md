@@ -15,11 +15,12 @@ A **read-only** Microsoft Graph PowerShell script that produces a point-in-time 
 
 - Requests **read-only delegated scopes only**: `AuditLog.Read.All`, `Policy.Read.All`, `RoleManagement.Read.Directory`, `RoleAssignmentSchedule.Read.Directory`, `RoleEligibilitySchedule.Read.Directory`, `User.Read.All`.
 - Issues **GET requests only** via `Invoke-MgGraphRequest`.
-- A least-privilege directory role such as **Reports Reader**, **Security Reader** or **Global Reader** is sufficient.
+- Sign in as a **Global Reader** (the recommended, supported role). **Reports Reader alone is not enough**: it cannot read Conditional Access policies or role assignments. Security Reader may also work, but has not been tested here.
+- **First run needs an admin to consent.** The six scopes above are delegated Graph permissions that require admin consent in the tenant. The first time the script runs, a Global Administrator (or Privileged Role Administrator) must sign in and approve them (tick *Consent on behalf of your organisation* in the Microsoft Graph Command Line Tools prompt). After that, a Global Reader can run it.
 
 ## Requirements
 
-- PowerShell 7+ recommended (Windows PowerShell 5.1 should also work)
+- PowerShell 7+. The script was written for and checked with PowerShell 7. Windows PowerShell 5.1 is untested (for example `Export-Csv` writes an extra `#TYPE` header line there), so use PowerShell 7.
 - `Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`
 - Microsoft Entra ID **P1** for the registration report and sign-in logs; **P2** for PIM eligibility data. Sections that cannot be read are marked in *Section status* rather than failing the whole run.
 - Run only against a tenant you are authorised to assess (your own lab tenant is ideal).
